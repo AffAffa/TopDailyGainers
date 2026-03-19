@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>每日涨幅榜</title>
+    <link rel="stylesheet" href="{{ url_for('static', path='/styles.css') }}">
+</head>
+<body>
+    <main class="page">
+        <section class="hero-panel hero-panel--wide">
+            <div class="hero-panel__main">
+                <p class="hero-panel__eyebrow">A股 · 港股 · 美股 每日涨幅前十</p>
+                <h1>三地强势股与 AI 研究页</h1>
+                <p class="hero-panel__desc">
+                    首页展示每日缓存后的涨幅榜与 AI 简析，不会在每次刷新页面时重复请求股票接口和 Gemini。
+                    点击任意股票卡片，可以进入详情页查看全历史 K 线、技术形态、财务摘要、新闻热度和更完整的 AI 解读。
+                </p>
+            </div>
+            <div class="hero-stats">
+                <div class="hero-stat">
+                    <span>缓存日期</span>
+                    <strong>{{ payload.data_date if payload else "暂无" }}</strong>
+                </div>
+                <div class="hero-stat">
+                    <span>最近更新</span>
+                    <strong>{{ payload.generated_at|local_datetime if payload else "暂无" }}</strong>
+                </div>
+                <div class="hero-stat">
+                    <span>Gemini 模型</span>
+                    <strong>{{ payload.meta.gemini_model if payload else "未配置" }}</strong>
+                </div>
+                <div class="hero-stat">
+                    <span>推理强度</span>
+                    <strong>{{ payload.meta.gemini_thinking_level if payload else "暂无" }}</strong>
+                </div>
+                <div class="hero-stat">
+                    <span>AI 状态</span>
+                    <strong>
+                        {% if payload and payload.meta.gemini_enabled %}
+                        已启用
+                        {% else %}
+                        未启用
+                        {% endif %}
+                    </strong>
+                </div>
+                <div class="hero-stat">
+                    <span>每日调度</span>
+                    <strong>{{ refresh_time }}</strong>
+                </div>
+            </div>
+        </section>
+
+        {% if not payload %}
+        <section class="panel empty-panel">
+            <h2>暂无缓存数据</h2>
+            <p>请先运行抓取脚本或启动定时任务，生成当日缓存后再刷新页面。</p>
+        </section>
+        {% else %}
+            {% if payload.meta.errors %}
+            <section class="panel notice-panel">
+                <div class="panel__head">
+                    <h2>抓取提示</h2>
+                    <span class="badge badge--warn">需要关注</span>
+                </div>
+                <ul class="notice-list">
+                    {% for error in payload.meta.errors %}
+                    <li>{{ error }}</li>
+                    {% endfor %}
+                </ul>
+            </section>
+            {% endif %}
+
+            {% if payload.meta.history_errors %}
+            <section class="panel notice-panel notice-panel--soft">
+                <div class="panel__head">
+                    <h2>K线提示</h2>
+                    <span class="badge badge--soft">部分缺失</span>
+                </div>
+                <ul class="notice-list">
+                    {% for error in payload.meta.history_errors %}
+                    <li>{{ error }}</li>
+                    {% endfor %}
+                </ul>
+            </section>
+            {% endif %}
+
+            {% if payload.meta.detail_errors %}
+            <section class="panel notice-panel notice-panel--soft">
+                <div class="panel__head">
+                    <h2>详情数据提示</h2>
+                    <span class="badge badge--soft">已降级处理</span>
+                </div>
+                <ul class="notice-list">
+                    {% for error in payload.meta.detail_errors %}
+                    <li>{{ error }}</li>
+                    {% endfor %}
+                </ul>
+            </section>
+            {% endif %}
+
+            <section class="market-stack">
+                {% for market in markets %}
+                <article class="market-panel">
+                    <div class="market-panel__top">
+                        <div>
+                            <div class="market-panel__title-row">
+                                <h2>{{ market.title }}</h2>
+                                <span class="badge badge--{{ market.status }}">{{ market.status_text }}</span>
+                            </div>
+                            <p class="market-panel__meta">共 {{ market.count }} 只股票，数据日期 {{ market.data_date }}</p>
+                        </div>
+                        {% if market.error %}
+                        <p class="market-panel__error">备注：{{ market.error }}</p>
+                        {% endif %}
+                    </div>
+
+                    {% if market.stocks %}
+                    <div class="stock-grid">
+                        {% for stock in market.stocks %}
+                        <a class="stock-card" href="{{ stock.detail_path if stock.detail_path is defined else '/stocks/' ~ stock.market_key ~ '/' ~ stock.symbol }}">
+                            <div class="stock-card__head">
+                                <span class="stock-card__rank">{{ "%02d"|format(stock.rank if stock.rank is defined else loop.index) }}</span>
+                                <span class="stock-card__symbol">{{ stock.symbol }}</span>
+                            </div>
+                            <div class="stock-card__title">
+                                <h3>{{ stock.name }}</h3>
+                                <span class="stock-card__market">{{ stock.market_label }}</span>
+                            </div>
+                            <div class="stock-card__quote">
+                                <strong>{{ stock.price|number }}</strong>
+                                <span class="stock-card__change">{{ stock.change_percent|percent }}</span>
+                            </div>
+                            <dl class="stock-card__stats">
+                                <div>
+                                    <dt>成交量</dt>
+                                    <dd>{{ stock.volume|number(0) }}</dd>
+                                </div>
+                                <div>
+                                    <dt>成交额</dt>
+                                    <dd>{{ stock.turnover|number }}</dd>
+                                </div>
+                            </dl>
+                            <p class="stock-card__analysis">{{ stock.analysis or "暂无 AI 简析" }}</p>
+                            <span class="stock-card__cta">查看详情</span>
+                        </a>
+                        {% endfor %}
+                    </div>
+                    {% else %}
+                    <div class="empty-market">
+                        <p>当前市场暂无可展示数据。</p>
+                    </div>
+                    {% endif %}
+                </article>
+                {% endfor %}
+            </section>
+        {% endif %}
+
+        <footer class="footer">
+            <p>以上内容仅供信息展示与研究参考，不构成任何投资建议。</p>
+        </footer>
+    </main>
+</body>
+</html>

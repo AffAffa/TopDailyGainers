@@ -1,0 +1,494 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{{ stock.name }} - 详情页</title>
+    <link rel="stylesheet" href="{{ url_for('static', path='/styles.css') }}">
+</head>
+<body>
+    <main class="page page--detail">
+        <a class="back-link" href="/">返回首页</a>
+
+        <section class="hero-panel detail-hero">
+            <div class="detail-hero__main">
+                <p class="hero-panel__eyebrow">{{ stock.market_label }} · {{ stock.symbol }}</p>
+                <h1>{{ stock.name }}</h1>
+                <p class="hero-panel__desc">{{ stock.analysis or "暂无 AI 简析" }}</p>
+
+                {% if patterns %}
+                <div class="tag-row">
+                    {% for item in patterns %}
+                    <span class="pattern-tag pattern-tag--{{ item.signal }}">{{ item.name }}</span>
+                    {% endfor %}
+                </div>
+                {% endif %}
+            </div>
+            <div class="detail-hero__stats">
+                <div class="hero-stat">
+                    <span>最新价</span>
+                    <strong>{{ stock.price|number }}</strong>
+                </div>
+                <div class="hero-stat">
+                    <span>当日涨跌幅</span>
+                    <strong class="gain-text">{{ stock.change_percent|percent }}</strong>
+                </div>
+                <div class="hero-stat">
+                    <span>上市以来涨跌幅</span>
+                    <strong>{{ history_summary.get("return_from_start")|percent }}</strong>
+                </div>
+                <div class="hero-stat">
+                    <span>市场热度</span>
+                    <strong>{{ attention.get("heat_label") or "低" }}</strong>
+                </div>
+                <div class="hero-stat">
+                    <span>K线区间</span>
+                    <strong>{{ stock.detail.listed_since or "暂无" }} 至 {{ stock.detail.latest_date or "暂无" }}</strong>
+                </div>
+                <div class="hero-stat">
+                    <span>数据来源</span>
+                    <strong>{{ stock.detail.history_source or "暂无" }}</strong>
+                </div>
+            </div>
+        </section>
+
+        <section class="detail-layout">
+            <article class="panel chart-panel">
+                <div class="panel__head panel__head--stack">
+                    <div>
+                        <h2>全历史 K 线</h2>
+                        <p class="panel__sub">默认先看最近 {{ default_chart_days }} 个交易日，可切换到“全部”查看上市以来至昨日的数据。</p>
+                    </div>
+                    <div class="chart-range-group">
+                        <button type="button" class="chart-range is-active" data-range="{{ default_chart_days }}">默认</button>
+                        <button type="button" class="chart-range" data-range="20">1月</button>
+                        <button type="button" class="chart-range" data-range="60">3月</button>
+                        <button type="button" class="chart-range" data-range="120">6月</button>
+                        <button type="button" class="chart-range" data-range="240">1年</button>
+                        <button type="button" class="chart-range" data-range="max">全部</button>
+                    </div>
+                </div>
+                {% if chart_data %}
+                <canvas id="kline-canvas" class="kline-canvas"></canvas>
+                <p class="chart-caption" id="chart-caption"></p>
+                {% else %}
+                <div class="empty-market">
+                    <p>{{ stock.detail.history_error or "暂无 K 线数据" }}</p>
+                </div>
+                {% endif %}
+            </article>
+
+            <aside class="detail-side">
+                <article class="panel metric-panel">
+                    <div class="panel__head">
+                        <h2>公司画像</h2>
+                    </div>
+                    <dl class="metric-list">
+                        <div>
+                            <dt>所属行业</dt>
+                            <dd>{{ company_profile.get("industry") or "--" }}</dd>
+                        </div>
+                        <div>
+                            <dt>上市日期</dt>
+                            <dd>{{ company_profile.get("listed_date") or stock.detail.listed_since or "--" }}</dd>
+                        </div>
+                        <div>
+                            <dt>成立日期</dt>
+                            <dd>{{ company_profile.get("founded_date") or "--" }}</dd>
+                        </div>
+                        <div>
+                            <dt>董事长/法人</dt>
+                            <dd>{{ company_profile.get("chairman") or "--" }}</dd>
+                        </div>
+                        <div>
+                            <dt>公司网站</dt>
+                            <dd>{{ company_profile.get("website") or "--" }}</dd>
+                        </div>
+                    </dl>
+                    <p class="panel-copy">{{ company_profile.get("business") or company_profile.get("description") or "暂无公司画像说明。" }}</p>
+                </article>
+
+                <article class="panel metric-panel">
+                    <div class="panel__head">
+                        <h2>市场热度</h2>
+                    </div>
+                    <dl class="metric-list">
+                        <div>
+                            <dt>热度等级</dt>
+                            <dd>{{ attention.get("heat_label") or "低" }}</dd>
+                        </div>
+                        <div>
+                            <dt>热度排名</dt>
+                            <dd>{{ attention.get("hot_rank") if attention.get("hot_rank") is not none else "--" }}</dd>
+                        </div>
+                        <div>
+                            <dt>排名变化</dt>
+                            <dd>{{ attention.get("hot_rank_change") if attention.get("hot_rank_change") is not none else "--" }}</dd>
+                        </div>
+                        <div>
+                            <dt>14日新闻数</dt>
+                            <dd>{{ attention.get("recent_news_count_14d") if attention.get("recent_news_count_14d") is not none else "--" }}</dd>
+                        </div>
+                        <div>
+                            <dt>20日量比</dt>
+                            <dd>{{ attention.get("volume_ratio_20d")|number }}</dd>
+                        </div>
+                    </dl>
+                </article>
+            </aside>
+        </section>
+
+        <section class="analysis-grid analysis-grid--rich">
+            <article class="panel">
+                <div class="panel__head">
+                    <h2>AI 涨跌预测</h2>
+                </div>
+                <p>{{ stock.detail_analysis.direction_prediction or "暂无内容" }}</p>
+            </article>
+
+            <article class="panel">
+                <div class="panel__head">
+                    <h2>AI 购买建议</h2>
+                </div>
+                <p>{{ stock.detail_analysis.buying_advice or "暂无内容" }}</p>
+            </article>
+
+            <article class="panel">
+                <div class="panel__head">
+                    <h2>财务报表分析</h2>
+                </div>
+                <p>{{ stock.detail_analysis.financial_analysis or "暂无内容" }}</p>
+            </article>
+
+            <article class="panel">
+                <div class="panel__head">
+                    <h2>技术面解读</h2>
+                </div>
+                <p>{{ stock.detail_analysis.technical_analysis or "暂无内容" }}</p>
+            </article>
+
+            <article class="panel">
+                <div class="panel__head">
+                    <h2>形态与模式识别</h2>
+                </div>
+                <p>{{ stock.detail_analysis.pattern_analysis or "暂无内容" }}</p>
+            </article>
+
+            <article class="panel">
+                <div class="panel__head">
+                    <h2>新闻与舆情解析</h2>
+                </div>
+                <p>{{ stock.detail_analysis.news_social_analysis or "暂无内容" }}</p>
+            </article>
+
+            <article class="panel">
+                <div class="panel__head">
+                    <h2>供应链相关信息</h2>
+                </div>
+                <p>{{ stock.detail_analysis.supply_chain_analysis or "暂无内容" }}</p>
+            </article>
+
+            <article class="panel">
+                <div class="panel__head">
+                    <h2>乐观情景</h2>
+                </div>
+                <p>{{ stock.detail_analysis.bull_case or "暂无内容" }}</p>
+            </article>
+
+            <article class="panel">
+                <div class="panel__head">
+                    <h2>谨慎情景</h2>
+                </div>
+                <p>{{ stock.detail_analysis.bear_case or "暂无内容" }}</p>
+            </article>
+
+            <article class="panel panel--wide">
+                <div class="panel__head">
+                    <h2>AI 观察清单</h2>
+                </div>
+                <ul class="focus-list focus-list--grid">
+                    {% for item in stock.detail_analysis.watch_points or [] %}
+                    <li>{{ item }}</li>
+                    {% endfor %}
+                </ul>
+            </article>
+
+            <article class="panel panel--wide">
+                <div class="panel__head">
+                    <h2>风险提示</h2>
+                </div>
+                <p>{{ stock.detail_analysis.risk_tip or "暂无内容" }}</p>
+            </article>
+        </section>
+
+        <section class="detail-data-grid">
+            <article class="panel">
+                <div class="panel__head">
+                    <h2>技术快照</h2>
+                </div>
+                <dl class="metric-list">
+                    <div><dt>MA20</dt><dd>{{ indicators.get("ma20")|number }}</dd></div>
+                    <div><dt>MA60</dt><dd>{{ indicators.get("ma60")|number }}</dd></div>
+                    <div><dt>MACD</dt><dd>{{ indicators.get("macd_hist")|number(4) }}</dd></div>
+                    <div><dt>RSI14</dt><dd>{{ indicators.get("rsi14")|number }}</dd></div>
+                    <div><dt>布林上轨</dt><dd>{{ indicators.get("boll_upper")|number }}</dd></div>
+                    <div><dt>布林下轨</dt><dd>{{ indicators.get("boll_lower")|number }}</dd></div>
+                    <div><dt>ATR14</dt><dd>{{ indicators.get("atr14")|number }}</dd></div>
+                    <div><dt>趋势偏向</dt><dd>{{ indicators.get("trend_bias") or "--" }}</dd></div>
+                </dl>
+            </article>
+
+            <article class="panel">
+                <div class="panel__head">
+                    <h2>财务快照</h2>
+                </div>
+                <dl class="metric-list">
+                    <div><dt>最新报告期</dt><dd>{{ financials.get("latest_period") or "--" }}</dd></div>
+                    <div><dt>营业收入</dt><dd>{{ financials.get("latest_metrics", {}).get("revenue")|number }}</dd></div>
+                    <div><dt>净利润</dt><dd>{{ financials.get("latest_metrics", {}).get("net_profit")|number }}</dd></div>
+                    <div><dt>营收同比</dt><dd>{{ financials.get("latest_metrics", {}).get("revenue_growth")|percent }}</dd></div>
+                    <div><dt>利润同比</dt><dd>{{ financials.get("latest_metrics", {}).get("net_profit_growth")|percent }}</dd></div>
+                    <div><dt>ROE</dt><dd>{{ financials.get("latest_metrics", {}).get("roe")|percent }}</dd></div>
+                    <div><dt>资产负债率</dt><dd>{{ financials.get("latest_metrics", {}).get("debt_ratio")|percent }}</dd></div>
+                    <div><dt>流动比率</dt><dd>{{ financials.get("latest_metrics", {}).get("current_ratio")|number }}</dd></div>
+                </dl>
+            </article>
+
+            <article class="panel">
+                <div class="panel__head">
+                    <h2>支撑与压力</h2>
+                </div>
+                <div class="chip-group">
+                    {% for item in levels.get("support_levels", []) %}
+                    <span class="price-chip price-chip--support">支撑 {{ item|number }}</span>
+                    {% endfor %}
+                    {% for item in levels.get("resistance_levels", []) %}
+                    <span class="price-chip price-chip--resistance">压力 {{ item|number }}</span>
+                    {% endfor %}
+                </div>
+                <div class="pattern-list">
+                    {% if patterns %}
+                        {% for item in patterns %}
+                        <article class="pattern-card">
+                            <strong>{{ item.name }}</strong>
+                            <p>{{ item.description }}</p>
+                        </article>
+                        {% endfor %}
+                    {% else %}
+                    <p class="panel-copy">暂无明确形态信号。</p>
+                    {% endif %}
+                </div>
+            </article>
+        </section>
+
+        <section class="panel news-panel">
+            <div class="panel__head">
+                <h2>最新新闻</h2>
+                <span class="panel__hint">{{ stock.detail.attention.source or "新闻标题与市场热度" }}</span>
+            </div>
+            {% if news_items %}
+            <div class="news-list">
+                {% for item in news_items %}
+                <article class="news-card">
+                    <div class="news-card__meta">
+                        <span>{{ item.source or "未知来源" }}</span>
+                        <span>{{ item.published_at or "--" }}</span>
+                    </div>
+                    <h3>{{ item.title }}</h3>
+                    <p>{{ item.summary or "暂无摘要" }}</p>
+                    {% if item.url %}
+                    <a href="{{ item.url }}" target="_blank" rel="noreferrer">查看原文</a>
+                    {% endif %}
+                </article>
+                {% endfor %}
+            </div>
+            {% else %}
+            <div class="empty-market">
+                <p>暂无新闻数据。</p>
+            </div>
+            {% endif %}
+        </section>
+
+        {% if related_stocks %}
+        <section class="panel related-panel">
+            <div class="panel__head">
+                <h2>同市场其他强势股</h2>
+            </div>
+            <div class="related-grid">
+                {% for item in related_stocks %}
+                <a class="related-card" href="{{ item.detail_path }}">
+                    <strong>{{ item.name }}</strong>
+                    <span>{{ item.symbol }}</span>
+                    <em>{{ item.change_percent|percent }}</em>
+                </a>
+                {% endfor %}
+            </div>
+        </section>
+        {% endif %}
+
+        <footer class="footer">
+            <p>以上内容仅基于缓存行情、财务、新闻与 AI 研判生成，不构成任何投资建议。</p>
+        </footer>
+    </main>
+
+    <script>
+        const allCandles = {{ chart_data | tojson }};
+        const defaultRange = {{ default_chart_days | int }};
+        const caption = document.getElementById("chart-caption");
+        const rangeButtons = Array.from(document.querySelectorAll(".chart-range"));
+        let activeRange = String(defaultRange);
+
+        function toSeries(values, window) {
+            const result = [];
+            for (let i = 0; i < values.length; i += 1) {
+                if (i + 1 < window) {
+                    result.push(null);
+                    continue;
+                }
+                const slice = values.slice(i - window + 1, i + 1);
+                const avg = slice.reduce((sum, item) => sum + item, 0) / window;
+                result.push(avg);
+            }
+            return result;
+        }
+
+        function getFilteredCandles() {
+            if (activeRange === "max") {
+                return allCandles;
+            }
+            const days = parseInt(activeRange, 10);
+            if (!Number.isFinite(days) || days <= 0) {
+                return allCandles;
+            }
+            return allCandles.slice(-days);
+        }
+
+        function drawLine(ctx, points, color, step, paddingLeft, priceToY) {
+            ctx.beginPath();
+            ctx.strokeStyle = color;
+            ctx.lineWidth = 1.6;
+            let started = false;
+            points.forEach((value, index) => {
+                if (value === null || value === undefined) return;
+                const x = paddingLeft + step * index + step / 2;
+                const y = priceToY(value);
+                if (!started) {
+                    ctx.moveTo(x, y);
+                    started = true;
+                } else {
+                    ctx.lineTo(x, y);
+                }
+            });
+            ctx.stroke();
+        }
+
+        function drawKline() {
+            const canvas = document.getElementById("kline-canvas");
+            const candles = getFilteredCandles();
+            if (!canvas || !candles.length) return;
+
+            rangeButtons.forEach((button) => {
+                button.classList.toggle("is-active", button.dataset.range === activeRange);
+            });
+
+            const ratio = window.devicePixelRatio || 1;
+            const width = canvas.clientWidth || canvas.parentElement.clientWidth || 1100;
+            const height = 480;
+            canvas.width = width * ratio;
+            canvas.height = height * ratio;
+
+            const ctx = canvas.getContext("2d");
+            ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
+            ctx.clearRect(0, 0, width, height);
+
+            const padding = { top: 18, right: 18, bottom: 42, left: 56 };
+            const volumeHeight = 92;
+            const priceHeight = height - padding.top - padding.bottom - volumeHeight - 22;
+            const innerWidth = width - padding.left - padding.right;
+            const step = innerWidth / Math.max(candles.length, 1);
+
+            const highs = candles.map(item => item.high);
+            const lows = candles.map(item => item.low);
+            const volumes = candles.map(item => item.volume || 0);
+            const closes = candles.map(item => item.close);
+            const maxPrice = Math.max(...highs);
+            const minPrice = Math.min(...lows);
+            const maxVolume = Math.max(...volumes, 1);
+            const ma20 = toSeries(closes, 20);
+            const ma60 = toSeries(closes, 60);
+
+            const priceToY = (value) => {
+                const range = Math.max(maxPrice - minPrice, 0.0001);
+                return padding.top + ((maxPrice - value) / range) * priceHeight;
+            };
+
+            ctx.fillStyle = "#ffffff";
+            ctx.fillRect(0, 0, width, height);
+
+            ctx.strokeStyle = "rgba(28, 44, 65, 0.10)";
+            ctx.lineWidth = 1;
+            for (let i = 0; i < 5; i += 1) {
+                const y = padding.top + (priceHeight / 4) * i;
+                ctx.beginPath();
+                ctx.moveTo(padding.left, y);
+                ctx.lineTo(width - padding.right, y);
+                ctx.stroke();
+            }
+
+            candles.forEach((item, index) => {
+                const x = padding.left + step * index + step / 2;
+                const candleWidth = Math.max(2, Math.min(12, step * 0.56));
+                const openY = priceToY(item.open);
+                const closeY = priceToY(item.close);
+                const highY = priceToY(item.high);
+                const lowY = priceToY(item.low);
+                const up = item.close >= item.open;
+                const color = up ? "#d2553a" : "#1f8f5f";
+
+                ctx.strokeStyle = color;
+                ctx.beginPath();
+                ctx.moveTo(x, highY);
+                ctx.lineTo(x, lowY);
+                ctx.stroke();
+
+                ctx.fillStyle = color;
+                const bodyTop = Math.min(openY, closeY);
+                const bodyHeight = Math.max(Math.abs(closeY - openY), 1.8);
+                ctx.fillRect(x - candleWidth / 2, bodyTop, candleWidth, bodyHeight);
+
+                const volumeBarHeight = ((item.volume || 0) / maxVolume) * volumeHeight;
+                const volumeTop = padding.top + priceHeight + 22 + (volumeHeight - volumeBarHeight);
+                ctx.globalAlpha = 0.24;
+                ctx.fillRect(x - candleWidth / 2, volumeTop, candleWidth, volumeBarHeight);
+                ctx.globalAlpha = 1;
+            });
+
+            drawLine(ctx, ma20, "#3a6ea5", step, padding.left, priceToY);
+            drawLine(ctx, ma60, "#b7802e", step, padding.left, priceToY);
+
+            ctx.fillStyle = "#516173";
+            ctx.font = "12px 'Microsoft YaHei', sans-serif";
+            ctx.fillText(maxPrice.toFixed(2), 8, padding.top + 4);
+            ctx.fillText(minPrice.toFixed(2), 8, padding.top + priceHeight);
+            ctx.fillText(candles[0].date, padding.left, height - 12);
+            const lastDate = candles[candles.length - 1].date;
+            const lastWidth = ctx.measureText(lastDate).width;
+            ctx.fillText(lastDate, width - padding.right - lastWidth, height - 12);
+
+            if (caption) {
+                caption.textContent = `当前显示 ${candles.length} 根K线，范围 ${candles[0].date} 至 ${lastDate}。蓝线为 MA20，黄线为 MA60。`;
+            }
+        }
+
+        rangeButtons.forEach((button) => {
+            button.addEventListener("click", () => {
+                activeRange = button.dataset.range || String(defaultRange);
+                drawKline();
+            });
+        });
+
+        window.addEventListener("resize", drawKline);
+        drawKline();
+    </script>
+</body>
+</html>

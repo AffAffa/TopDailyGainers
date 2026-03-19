@@ -1,0 +1,12 @@
+fastapi>=0.116.0
+uvicorn[standard]>=0.35.0
+jinja2>=3.1.6
+akshare>=1.17.88
+pandas>=2.3.2
+requests>=2.32.5
+beautifulsoup4>=4.13.5
+google-genai>=1.43.0
+APScheduler>=3.11.0
+python-dotenv>=1.1.1
+tzdata>=2025.2
+backports.zoneinfo>=0.2.1; python_version < "3.9"
